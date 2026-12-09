@@ -2,8 +2,8 @@
 
 > **Status:** BUILT — single-file app, verified locally. No git repo, no deployment.
 
-**Live demo:** TBD (repo is created after this build; the demo URL will be the GitHub Pages URL of that repo)
-**Repo created:** not yet — this folder is prep output only.
+**Live demo:** https://baragitdoodle-bit.github.io/prompt-coach/
+**Repo created:** https://github.com/BaraGitDoodle-bit/prompt-coach
 
 ## Problem
 
@@ -91,7 +91,7 @@ Not tested: real-browser rendering and clipboard/download behaviour on every bro
 
 ## Demo
 
-- **Live app:** TBD
+- **Live app:** https://baragitdoodle-bit.github.io/prompt-coach/
 - **Video walkthrough:** not recorded
 
 ## If the brief turns out to be different
