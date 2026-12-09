@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prompt Coach — Score and Rewrite Any Prompt</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #0f1115; color: #e8e8e8; line-height: 1.55; padding: 24px 16px 64px; }
+  .wrap { max-width: 820px; margin: 0 auto; }
+  h1 { font-size: 28px; letter-spacing: -0.5px; }
+  h1 span { color: #7cc4ff; }
+  .sub { color: #9aa3af; margin: 6px 0 20px; font-size: 15px; }
+  .card { background: #171a21; border: 1px solid #262b36; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  h2 { font-size: 18px; margin-bottom: 12px; }
+  label { display: block; font-size: 13px; font-weight: 600; color: #c6cdd8; margin: 12px 0 6px; }
+  textarea, input[type="text"] { width: 100%; background: #0f1115; border: 1px solid #333a47; border-radius: 8px; color: #e8e8e8; padding: 10px 12px; font-size: 15px; font-family: inherit; resize: vertical; }
+  textarea:focus, input[type="text"]:focus { outline: 2px solid #7cc4ff; border-color: #7cc4ff; }
+  button { background: #2f7de1; color: #fff; border: 0; border-radius: 8px; padding: 12px 20px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 14px; }
+  button:hover { background: #4a8fe8; }
+  button.secondary { background: #262b36; color: #c6cdd8; }
+  button.secondary:hover { background: #333a47; }
+  .honest { font-size: 13px; color: #9aa3af; border-left: 3px solid #e0a63c; padding: 8px 12px; background: #1d1a12; border-radius: 0 8px 8px 0; margin-top: 14px; }
+  .dim { margin-bottom: 14px; }
+  .dim-head { display: flex; justify-content: space-between; font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+  .bar { height: 10px; background: #262b36; border-radius: 6px; overflow: hidden; }
+  .bar > div { height: 100%; background: #2f7de1; width: 0%; transition: width .3s; }
+  .bar > div.good { background: #3fb96f; }
+  .bar > div.mid { background: #e0a63c; }
+  .bar > div.low { background: #d95f4b; }
+  .diag { font-size: 13px; color: #9aa3af; margin-top: 4px; }
+  .diag b { color: #e8e8e8; }
+  .total { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+  .verdict { font-size: 15px; font-weight: 600; }
+  .verdict.good { color: #3fb96f; }
+  .verdict.mid { color: #e0a63c; }
+  .verdict.low { color: #d95f4b; }
+  pre { background: #0f1115; border: 1px solid #333a47; border-radius: 8px; padding: 14px; white-space: pre-wrap; word-wrap: break-word; font-size: 14px; color: #d6dce5; margin-top: 10px; }
+  .example { border: 1px solid #262b36; border-radius: 10px; padding: 14px; margin-bottom: 12px; background: #14171d; }
+  .example h3 { font-size: 15px; margin-bottom: 8px; color: #7cc4ff; }
+  .example .tag { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; padding: 2px 8px; border-radius: 20px; margin-bottom: 6px; }
+  .tag.before { background: #3a2020; color: #f0a49a; }
+  .tag.after { background: #17351f; color: #8ed6a8; }
+  .example p { font-size: 14px; color: #c6cdd8; }
+  .hidden { display: none; }
+  .note { font-size: 13px; color: #9aa3af; }
+  .samples { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+  .samples button { margin-top: 0; }
+  .history-list { list-style: none; margin-top: 6px; }
+  .history-list li { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: #c6cdd8; padding: 7px 0; border-bottom: 1px solid #262b36; }
+  .history-list li:last-child { border-bottom: 0; }
+  .history-list .h-date { color: #9aa3af; }
+  .history-empty { font-size: 13px; color: #9aa3af; margin-top: 6px; }
+  .compare { font-size: 16px; font-weight: 600; margin-top: 10px; }
+  .compare .arrow { color: #9aa3af; font-weight: 400; }
+  .compare .delta-up { color: #3fb96f; }
+  .compare .delta-flat { color: #e0a63c; }
+  @media (max-width: 560px) {
+    body { padding: 16px 12px 48px; }
+    h1 { font-size: 22px; }
+    .card { padding: 14px; }
+    .dim-head { flex-direction: column; align-items: flex-start; }
+    .history-list li { flex-wrap: wrap; }
+    .samples button, #scoreBtn, #clearBtn { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Prompt Coach <span>— score it, then fix it</span></h1>
+  <p class="sub">Paste a prompt. Get a rubric score on 5 dimensions, a diagnosis per dimension, and a rewritten prompt. Works fully offline in your browser.</p>
+
+  <div class="card">
+    <h2>1. Your prompt</h2>
+    <div class="samples">
+      <button id="sampleWeak" class="secondary" type="button">Load weak sample</button>
+      <button id="sampleStrong" class="secondary" type="button">Load strong sample</button>
+    </div>
+    <label for="task">What do you want the AI to do? (one sentence)</label>
+    <input type="text" id="task" placeholder="e.g. Turn a messy chat log into a clean order table">
+    <label for="prompt">Your prompt (paste it as-is)</label>
+    <textarea id="prompt" rows="7" placeholder="Paste the prompt you want scored and rewritten..."></textarea>
+    <button id="scoreBtn" type="button">Score my prompt</button>
+    <button id="clearBtn" class="secondary" type="button">Clear</button>
+    <div class="honest">Honest label: scoring and rewriting here are <b>deterministic and template-based</b> — a fixed set of checks and a fixed rewrite template, run entirely in your browser. No LLM is called, no API key is used, and nothing is sent anywhere. A template rewrite improves structure; it cannot judge meaning the way a live model can.</div>
+  </div>
+
+  <div class="card hidden" id="resultsCard">
+    <h2>2. Rubric score</h2>
+    <div class="total" id="totalScore">— / 100</div>
+    <div class="verdict" id="verdict"></div>
+    <div style="height:14px"></div>
+    <div id="dims"></div>
+  </div>
+
+  <div class="card hidden" id="rewriteCard">
+    <h2>3. Rewritten prompt (template-based)</h2>
+    <p class="note">Built from your task and prompt by filling a fixed template. Edit any line before you use it.</p>
+    <pre id="rewriteOut"></pre>
+    <div class="compare" id="compareOut"></div>
+    <p class="honest" style="margin-top:10px">Honest label: the re-score runs the <b>same deterministic rubric</b> on the rewritten prompt. It is not a second opinion from a model, and it is <b>inflated by template scaffolding</b> — the template itself supplies a role line, a format line and constraint wording, so part of the gain is the packaging, not your content. Read the per-dimension evidence, not just the delta.</p>
+    <button id="copyBtn" class="secondary" type="button">Copy rewritten prompt</button>
+    <button id="downloadBtn" class="secondary" type="button">Download .txt</button>
+    <span id="copyMsg" class="note" style="margin-left:10px"></span>
+  </div>
+
+  <div class="card" id="historyCard">
+    <h2>4. Score history</h2>
+    <p class="note">Last 5 scores, saved in this browser only (localStorage). Nothing is uploaded.</p>
+    <ul class="history-list" id="historyList"></ul>
+    <p class="history-empty" id="historyEmpty">No scores saved yet.</p>
+    <button id="clearHistoryBtn" class="secondary" type="button">Clear history</button>
+  </div>
+
+  <div class="card">
+    <h2>Before / after examples</h2>
+    <p class="note" style="margin-bottom:14px">Three generic pairs — domain-neutral on purpose, so the rubric is easy to see.</p>
+
+    <div class="example">
+      <h3>Example 1 — a vague request</h3>
+      <span class="tag before">Before</span>
+      <p>"Write something about our product for social media."</p>
+      <span class="tag after">After</span>
+      <p>"You are a social media copywriter for a small online shop. Write 3 caption options (max 25 words each) for our new product launch. Each caption must include one specific benefit and end with a question. Do not use hashtags. Output as a numbered list."</p>
+    </div>
+
+    <div class="example">
+      <h3>Example 2 — no output format</h3>
+      <span class="tag before">Before</span>
+      <p>"Summarize this meeting transcript."</p>
+      <span class="tag after">After</span>
+      <p>"You are a meeting secretary. Summarize the transcript below into: 1) Decisions made (max 5 bullets), 2) Open questions, 3) Action items as a table with Owner and Due date. Keep the whole summary under 200 words. Do not invent decisions that are not in the transcript. Output in Markdown."</p>
+    </div>
+
+    <div class="example">
+      <h3>Example 3 — no constraints</h3>
+      <span class="tag before">Before</span>
+      <p>"Give me ideas to get more customers."</p>
+      <span class="tag after">After</span>
+      <p>"You are a marketing advisor for a small food stall with a budget of zero. Suggest 5 customer-getting ideas that cost no money and can start this week. For each idea give: what to do, what it costs (must be 0), and how to measure it in 7 days. Exclude paid ads and influencer deals. Output as a table."</p>
+    </div>
+  </div>
+
+  <p class="note">Prompt Coach — built for PromptWars x Syntax Squad. Scoring is heuristic, not a model judgment. Rewrite is a template, not a live LLM.</p>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var DIMENSIONS = [
+    {
+      id: "role", name: "Role",
+      hint: "Does the prompt give the AI a clear role?",
+      checks: [
+        { re: /\b(you are|act as|you'?re a|you are an|pretend (you are|to be)|take on the role)\b/i, pts: 12, hit: "A role is stated (\"you are / act as\")." },
+        { re: /\b(expert|specialist|advisor|assistant|editor|coach|secretary|copywriter)\b/i, pts: 8, hit: "A role noun is named (expert, editor, coach...)." }
+      ],
+      miss: "No role found. Add one line: \"You are a [role] for [audience].\""
+    },
+    {
+      id: "context", name: "Context",
+      hint: "Does the prompt give enough background to work with?",
+      checks: [
+        { re: null, pts: 0, hit: "" }
+      ],
+      miss: "Too little background. Add 1-2 sentences: who this is for, what the input is, what good looks like."
+    },
+    {
+      id: "constraints", name: "Constraints",
+      hint: "Are there hard limits the AI must respect?",
+      checks: [
+        { re: /\b(must|must not|do not|don't|never|only|exactly|at least|at most|maximum|max|min|avoid|always|exclude|keep (it |the )?(under|below)|no more than)\b/i, pts: 4, hit: "" }
+      ],
+      miss: "No constraints found. Add 2-3: a length limit, a forbidden thing, and a must-include."
+    },
+    {
+      id: "examples", name: "Examples",
+      hint: "Does the prompt show what good output looks like?",
+      checks: [
+        { re: /\b(example|e\.g\.|for instance|such as|like this|input:? ?->|output:? ?->)\b/i, pts: 12, hit: "An example marker is present (example / e.g. / for instance)." },
+        { re: /["“][^"”]{8,}["”]/, pts: 8, hit: "A quoted example is present." }
+      ],
+      miss: "No examples found. Add one input-output pair so the model can copy the pattern."
+    },
+    {
+      id: "format", name: "Output Format",
+      hint: "Is the output shape specified?",
+      checks: [
+        { re: /\b(json|table|markdown|bullet|numbered list|csv|step-by-step|headings?|output (as|in)|format)\b/i, pts: 14, hit: "An output shape is named (JSON, table, list, Markdown...)." },
+        { re: /(^|\s)(1\)|2\)|step 1|first,|second,)/i, pts: 6, hit: "A numbered structure is present." }
+      ],
+      miss: "No output format found. Name one: \"Output as a table / JSON / numbered list.\""
+    }
+  ];
+
+  // A regex without the /g flag makes String.match return only the first hit,
+  // so every count was silently capped at 1. Always count with a global copy.
+  function globalize(re) {
+    return re.global ? re : new RegExp(re.source, re.flags.indexOf("g") === -1 ? re.flags + "g" : re.flags);
+  }
+
+  function countMatches(text, re) {
+    var m = text.match(globalize(re));
+    return m ? m.length : 0;
+  }
+
+  function scoreDimension(dim, text, wordCount) {
+    var score = 0, evidence = [];
+    if (dim.id === "context") {
+      if (wordCount >= 60) { score = 20; evidence.push("Prompt + task give " + wordCount + " words of background."); }
+      else if (wordCount >= 35) { score = 14; evidence.push("About " + wordCount + " words of background — usable, could be richer."); }
+      else if (wordCount >= 18) { score = 8; evidence.push("Only " + wordCount + " words of background — thin."); }
+      else { score = 2; evidence.push("Only " + wordCount + " words — the model has almost nothing to work with."); }
+      return { score: score, evidence: evidence };
+    }
+    if (dim.id === "constraints") {
+      var hits = countMatches(text, dim.checks[0].re);
+      score = Math.min(20, hits * 4);
+      if (hits >= 5) evidence.push(hits + " constraint markers found (must, only, never, max...).");
+      else if (hits >= 2) evidence.push(hits + " constraint markers found — add one more hard limit.");
+      else if (hits === 1) evidence.push("Only 1 constraint marker found.");
+      else evidence.push("No constraint markers found.");
+      return { score: score, evidence: evidence };
+    }
+    dim.checks.forEach(function (c) {
+      if (c.re && c.re.test(text)) { score += c.pts; evidence.push(c.hit); }
+    });
+    score = Math.min(20, score);
+    return { score: score, evidence: evidence };
+  }
+
+  function verdictFor(total) {
+    if (total >= 80) return { text: "Strong — ship it. Polish only the lowest dimension.", cls: "good", label: "Strong" };
+    if (total >= 60) return { text: "Good with fixes — apply the misses below, then use it.", cls: "mid", label: "Good with fixes" };
+    return { text: "Needs rework — fix the role, constraints and format first.", cls: "low", label: "Needs rework" };
+  }
+
+  // Pure scoring: no DOM, no globals. Used by the page AND by the node checks.
+  function evaluate(rawText) {
+    var text = String(rawText || "");
+    var wordCount = text.split(/\s+/).filter(Boolean).length;
+    var results = {};
+    var total = 0;
+    DIMENSIONS.forEach(function (dim) {
+      var r = scoreDimension(dim, text, wordCount);
+      results[dim.id] = r;
+      total += r.score;
+    });
+    return { results: results, total: total, wordCount: wordCount };
+  }
+
+  function barClass(score) {
+    if (score >= 14) return "good";
+    if (score >= 8) return "mid";
+    return "low";
+  }
+
+  function buildRewrite(task, prompt, results) {
+    var roleLine = "You are an expert assistant.";
+    var roleHit = prompt.match(/\b(you are|act as)\b[^.\n]{0,80}/i);
+    if (roleHit) roleLine = "You are " + roleHit[0].replace(/^(you are|act as)\s*/i, "") + ".";
+    var fmtLine = "Respond in a clear, structured format.";
+    var fmtHit = prompt.match(/\b(output as|output in|format:?)\b[^.\n]{0,60}/i);
+    if (fmtHit) fmtLine = "Output: " + fmtHit[0].replace(/^(output as|output in|format:?)\s*/i, "") + ".";
+    var lines = [];
+    lines.push("ROLE: " + roleLine);
+    lines.push("");
+    lines.push("CONTEXT: " + (task ? task : "[Add one sentence: what is this for, and who is it for?]"));
+    lines.push("");
+    lines.push("TASK: " + (prompt ? prompt.trim() : "[Paste your task here.]"));
+    lines.push("");
+    lines.push("CONSTRAINTS:");
+    lines.push("- Keep the answer focused on the task above; do not invent facts that are not given.");
+    if (results.constraints.score < 12) lines.push("- [Add 2 hard limits here, e.g. max length, things to exclude.]");
+    lines.push("");
+    lines.push("EXAMPLES:");
+    if (results.examples.score < 12) lines.push("- [Add 1 input-output example here so the model can copy the pattern.]");
+    else lines.push("- [Keep your example(s) from the original prompt here.]");
+    lines.push("");
+    lines.push("OUTPUT FORMAT: " + fmtLine);
+    return lines.join("\n");
+  }
+
+  var STORAGE_KEY = "promptcoach.history.v1";
+
+  var SAMPLES = {
+    weak: {
+      task: "Write a product description for our new coffee grinder",
+      prompt: "Write a product description for our new coffee grinder."
+    },
+    strong: {
+      task: "Write a launch product description for a hand coffee grinder aimed at home brewers",
+      prompt: "You are a senior ecommerce copywriter for a small specialty coffee brand. Context: we are launching a hand coffee grinder at 89 USD for home brewers who already own a pour-over setup and care about grind consistency. Write 2 product description options of 90-120 words each. Constraints: each option must open with the grind-consistency benefit, must not use the words 'game-changer' or 'revolutionary', must include one concrete spec (burr size 38 mm), must end with a single call to action, and must use only plain text. Example: Input: a ceramic pour-over dripper at 24 USD -> Output: \"Consistent extraction, every morning. The 02 ceramic dripper holds heat...\" Follow that pattern. Output as a numbered list, one option per item, no headings."
+    }
+  };
+
+  function readHistory() {
+    try {
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      var parsed = raw ? JSON.parse(raw) : [];
+      return Object.prototype.toString.call(parsed) === "[object Array]" ? parsed.slice(0, 5) : [];
+    } catch (e) { return []; }
+  }
+
+  function writeHistory(items) {
+    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items.slice(0, 5))); }
+    catch (e) { /* storage disabled (e.g. strict file:// mode) — history is optional */ }
+  }
+
+  function renderHistory() {
+    var items = readHistory();
+    var list = document.getElementById("historyList");
+    var empty = document.getElementById("historyEmpty");
+    list.innerHTML = "";
+    if (!items.length) { empty.classList.remove("hidden"); return; }
+    empty.classList.add("hidden");
+    items.forEach(function (item) {
+      var li = document.createElement("li");
+      var d = document.createElement("span");
+      d.className = "h-date";
+      d.textContent = String(item.date || "");
+      var s = document.createElement("span");
+      s.textContent = item.total + "/100 — " + String(item.verdict || "");
+      li.appendChild(d);
+      li.appendChild(s);
+      list.appendChild(li);
+    });
+  }
+
+  function addHistory(total, verdictLabel) {
+    var items = readHistory();
+    items.unshift({ date: new Date().toLocaleString(), total: total, verdict: verdictLabel });
+    writeHistory(items.slice(0, 5));
+    renderHistory();
+  }
+
+  function score() {
+    var task = document.getElementById("task").value.trim();
+    var prompt = document.getElementById("prompt").value.trim();
+    if (!prompt) {
+      alert("Paste a prompt first.");
+      return;
+    }
+    var text = task + "\n" + prompt;
+    var evaluated = evaluate(text);
+    var results = evaluated.results;
+    var total = evaluated.total;
+
+    document.getElementById("totalScore").textContent = total + " / 100";
+    var v = verdictFor(total);
+    var verdictEl = document.getElementById("verdict");
+    verdictEl.textContent = v.text;
+    verdictEl.className = "verdict " + v.cls;
+
+    var dimsEl = document.getElementById("dims");
+    dimsEl.innerHTML = "";
+    DIMENSIONS.forEach(function (dim) {
+      var r = results[dim.id];
+      var row = document.createElement("div");
+      row.className = "dim";
+      var head = document.createElement("div");
+      head.className = "dim-head";
+      var nameSpan = document.createElement("span");
+      nameSpan.textContent = dim.name + " — " + dim.hint;
+      var scoreSpan = document.createElement("span");
+      scoreSpan.textContent = r.score + " / 20";
+      head.appendChild(nameSpan);
+      head.appendChild(scoreSpan);
+      var bar = document.createElement("div");
+      bar.className = "bar";
+      var fill = document.createElement("div");
+      fill.className = barClass(r.score);
+      fill.style.width = (r.score * 5) + "%";
+      bar.appendChild(fill);
+      var diag = document.createElement("div");
+      diag.className = "diag";
+      var ev = r.evidence.length ? r.evidence.join(" ") : "";
+      var fix = r.score < 20 ? " Fix: " + dim.miss : "";
+      var b = document.createElement("b");
+      b.textContent = "Evidence: ";
+      diag.appendChild(b);
+      diag.appendChild(document.createTextNode(ev + fix));
+      row.appendChild(head);
+      row.appendChild(bar);
+      row.appendChild(diag);
+      dimsEl.appendChild(row);
+    });
+
+    var rewriteText = buildRewrite(task, prompt, results);
+    document.getElementById("rewriteOut").textContent = rewriteText;
+
+    // Estimated re-score: the SAME rubric, run on the rewritten text.
+    var rescore = evaluate(rewriteText);
+    var delta = rescore.total - total;
+    var deltaText = (delta > 0 ? "+" : "") + delta;
+    var deltaCls = delta > 0 ? "delta-up" : "delta-flat";
+    var cmp = document.getElementById("compareOut");
+    cmp.innerHTML = "";
+    cmp.appendChild(document.createTextNode("Original " + total + " / 100"));
+    var arrow = document.createElement("span");
+    arrow.className = "arrow";
+    arrow.textContent = "  →  ";
+    cmp.appendChild(arrow);
+    cmp.appendChild(document.createTextNode("Rewritten " + rescore.total + " / 100"));
+    var dEl = document.createElement("span");
+    dEl.className = " " + deltaCls;
+    dEl.textContent = "  (Δ " + deltaText + ")";
+    cmp.appendChild(dEl);
+
+    document.getElementById("resultsCard").classList.remove("hidden");
+    document.getElementById("rewriteCard").classList.remove("hidden");
+    document.getElementById("copyMsg").textContent = "";
+    addHistory(total, v.label);
+    document.getElementById("resultsCard").scrollIntoView({ behavior: "smooth" });
+  }
+
+  function loadSample(key) {
+    var s = SAMPLES[key];
+    if (!s) return;
+    document.getElementById("task").value = s.task;
+    document.getElementById("prompt").value = s.prompt;
+    score();
+  }
+
+  document.getElementById("scoreBtn").addEventListener("click", score);
+  document.getElementById("sampleWeak").addEventListener("click", function () { loadSample("weak"); });
+  document.getElementById("sampleStrong").addEventListener("click", function () { loadSample("strong"); });
+  document.getElementById("clearBtn").addEventListener("click", function () {
+    document.getElementById("task").value = "";
+    document.getElementById("prompt").value = "";
+    document.getElementById("resultsCard").classList.add("hidden");
+    document.getElementById("rewriteCard").classList.add("hidden");
+  });
+  document.getElementById("clearHistoryBtn").addEventListener("click", function () {
+    writeHistory([]);
+    renderHistory();
+  });
+  document.getElementById("downloadBtn").addEventListener("click", function () {
+    var body = document.getElementById("rewriteOut").textContent;
+    var file = "Prompt Coach — rewritten prompt\n\n" + body + "\n";
+    try {
+      var blob = new Blob([file], { type: "text/plain;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "rewritten-prompt.txt";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    } catch (e) {
+      document.getElementById("copyMsg").textContent = "Download failed — select and copy the text instead.";
+    }
+  });
+  renderHistory();
+  document.getElementById("copyBtn").addEventListener("click", function () {
+    var text = document.getElementById("rewriteOut").textContent;
+    function done() { document.getElementById("copyMsg").textContent = "Copied."; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () {
+        document.getElementById("copyMsg").textContent = "Copy failed — select the text manually.";
+      });
+    } else {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); done(); }
+      catch (e) { document.getElementById("copyMsg").textContent = "Copy failed — select the text manually."; }
+      document.body.removeChild(ta);
+    }
+  });
+})();
+</script>
+</body>
+</html>
